@@ -1353,11 +1353,27 @@ async function flAddSave(){
   flYear=parts[0]; flMonth=parts[1]-1; flDay=parts[2]; flAdd=false;
   flRender();
 }
+
+const LOADED_RANGES={};
+function mergeById(arr,rows){ const m=new Map(arr.map(x=>[x.id,x])); rows.forEach(r=>{ if(r&&r.id) m.set(r.id,r); }); return [...m.values()]; }
+async function kvRange(col,from,to){
+  const {data,error}=await sb.from('kv').select('id,data').eq('collection',col).gte('data->>date',from).lte('data->>date',to);
+  if(error) throw error;
+  return (data||[]).map(r=>r.data).filter(Boolean);
+}
+async function skEnsure(y,m){
+  const key='sk'+y+'-'+m; if(LOADED_RANGES[key]) return;
+  const last=new Date(y,m+1,0).getDate(), mm=String(m+1).padStart(2,'0');
+  const rows=await kvRange('seizures', y+'-'+mm+'-01', y+'-'+mm+'-'+String(last).padStart(2,'0'));
+  SK=mergeById(SK,rows); LOADED_RANGES[key]=true;
+}
+async function flEnsure(y){
+  const key='fl'+y; if(LOADED_RANGES[key]) return;
+  const rows=await kvRange('faults', y+'-01-01', y+'-12-31');
+  FL=mergeById(FL,rows); LOADED_RANGES[key]=true;
+}
 async function flLoad(){
-  const db=await window.claude.use('db');
-  if(!db){document.getElementById('flBody').innerHTML='<div class="placeholder">قاعدة البيانات مش متاحة في العرض ده</div>';return;}
-  const snap=await db.collection('faults').get();
-  FL=snap.docs.map(d=>d.data()).filter(Boolean);
+  try{ await flEnsure(flYear); }catch(e){ document.getElementById('flBody').innerHTML='<div class="placeholder">تعذر تحميل البيانات</div>'; return; }
   flRender();
 }
 const FL_DEVS=['M60','P60','G60'];
@@ -1380,7 +1396,7 @@ function flStatHtml(){
   const r=skRange(flStY,flStM,flStH);
   return flDevBar(true)+'<div class="ycontrol"><button class="wk" data-flym="1">›</button><span>'+r.label+'</span><button class="wk" data-flym="-1">‹</button></div>'
     +'<div class="ctl act2" style="margin-bottom:12px"><button class="'+(flStH===1?'pbtn':'sbtn')+'" data-flh="1">النصف الأول</button><button class="'+(flStH===2?'pbtn':'sbtn')+'" data-flh="2">النصف الثاني</button></div>'
-    +flStatBody()+PB;
+    +flStatBody()+'<button class="rdact" data-prnow="1" style="width:100%;margin-top:10px;padding:12px">طباعة الإحصائية</button>';
 }
 function flStatPrintHtml(){
   const r=skRange(flStY,flStM,flStH);
@@ -1473,9 +1489,9 @@ document.getElementById('flBody').addEventListener('click',e=>{
   if(t.closest('[data-fadd]')){flAdd=true;flFixId=null;flRender();return;}
   const fdv=t.closest('[data-fdev]'); if(fdv){flDev=fdv.dataset.fdev;flFixId=null;flRender();return;}
   const fvw=t.closest('[data-flview]'); if(fvw){FLV=fvw.dataset.flview; flRender(); return;}
-  const fym=t.closest('[data-flym]'); if(fym){ flStM+=Number(fym.dataset.flym); if(flStM<0){flStM=11;flStY--;} if(flStM>11){flStM=0;flStY++;} flRender(); return; }
+  const fym=t.closest('[data-flym]'); if(fym){ flStM+=Number(fym.dataset.flym); if(flStM<0){flStM=11;flStY--;} if(flStM>11){flStM=0;flStY++;} flEnsure(flStY).then(()=>flRender()).catch(()=>{}); return; }
   const fh=t.closest('[data-flh]'); if(fh){ flStH=Number(fh.dataset.flh); flRender(); return; }
-  const fy=t.closest('[data-fy]'); if(fy){flYear+=Number(fy.dataset.fy);flRender();return;}
+  const fy=t.closest('[data-fy]'); if(fy){flYear+=Number(fy.dataset.fy); flEnsure(flYear).then(()=>flRender()).catch(()=>{}); return;}
   const fm=t.closest('[data-fm]'); if(fm){flMonth=Number(fm.dataset.fm);flDay=null;flRender();return;}
   const fd=t.closest('[data-fd]'); if(fd){flDay=Number(fd.dataset.fd);flDelPending=null;flFixId=null;flRender();return;}
   if(t.closest('[data-fback]')){ if(flAdd){flAdd=false;flRender();return;} if(flDay!==null)flDay=null; else flMonth=null; flFixId=null; flRender(); return; }
@@ -1725,8 +1741,7 @@ function skDayKey(d){return skYear+'-'+String(skMonth+1).padStart(2,'0')+'-'+Str
 function skList(){return SK.filter(x=>x.device===skDev);}
 function skSplit(v){return String(v||'').split(/[,\n،]+/).map(x=>x.trim()).filter(Boolean);}
 async function skLoad(){
-  const db=await window.claude.use('db');
-  if(db){const snap=await db.collection('seizures').get(); SK=snap.docs.map(d=>d.data()).filter(Boolean);}
+  try{ await skEnsure(skYear,skMonth); }catch(e){ document.getElementById('skBody').innerHTML='<div class="placeholder">تعذر تحميل البيانات</div>'; return; }
   skRender();
 }
 function skDevBar(){
@@ -1765,7 +1780,7 @@ function skStatHtml(){
   const r=skRange(skStY,skStM,skStH);
   return '<div class="ycontrol"><button class="wk" data-skym="1">›</button><span>'+r.label+'</span><button class="wk" data-skym="-1">‹</button></div>'
     +'<div class="ctl act2" style="margin-bottom:12px"><button class="'+(skStH===1?'pbtn':'sbtn')+'" data-skh="1">النصف الأول</button><button class="'+(skStH===2?'pbtn':'sbtn')+'" data-skh="2">النصف الثاني</button></div>'
-    +skStatBody()+PB;
+    +skStatBody()+'<button class="rdact" data-prnow="1" style="width:100%;margin-top:10px;padding:12px">طباعة الإحصائية</button>';
 }
 function skStatPrintHtml(){
   const r=skRange(skStY,skStM,skStH);
@@ -1863,9 +1878,9 @@ document.getElementById('skBody').addEventListener('click',e=>{
   const t=e.target;
   const dv=t.closest('[data-skdev]'); if(dv){skDev=dv.dataset.skdev; skDay=null; skRender(); return;}
   const sv=t.closest('[data-skview]'); if(sv){skView=sv.dataset.skview; skDay=null; skRender(); return;}
-  const sym=t.closest('[data-skym]'); if(sym){ skStM+=Number(sym.dataset.skym); if(skStM<0){skStM=11;skStY--;} if(skStM>11){skStM=0;skStY++;} skRender(); return; }
+  const sym=t.closest('[data-skym]'); if(sym){ skStM+=Number(sym.dataset.skym); if(skStM<0){skStM=11;skStY--;} if(skStM>11){skStM=0;skStY++;} skEnsure(skStY,skStM).then(()=>skRender()).catch(()=>{}); return; }
   const sh=t.closest('[data-skh]'); if(sh){ skStH=Number(sh.dataset.skh); skRender(); return; }
-  const mv=t.closest('[data-skm]'); if(mv){ skMonth+=Number(mv.dataset.skm); if(skMonth<0){skMonth=11;skYear--;} if(skMonth>11){skMonth=0;skYear++;} skRender(); return; }
+  const mv=t.closest('[data-skm]'); if(mv){ skMonth+=Number(mv.dataset.skm); if(skMonth<0){skMonth=11;skYear--;} if(skMonth>11){skMonth=0;skYear++;} skLoad(); return; }
   const dy=t.closest('[data-skd]'); if(dy){skDay=Number(dy.dataset.skd); skDelPending=null; skRender(); return;}
   if(t.closest('[data-skback]')){ if(skDay!==null) skDay=null; else skDev=null; skRender(); return; }
   if(t.closest('#skSave')){skAdd();return;}
