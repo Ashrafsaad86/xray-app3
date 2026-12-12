@@ -552,7 +552,7 @@ const assets={
 };
 const user={
   async id(){const {data}=await sb.auth.getUser(); return data&&data.user?data.user.id:null;},
-  async canEdit(){const {data}=await sb.from('members').select('role').maybeSingle(); return !!(data&&data.role==='admin');},
+  async canEdit(){const {data}=await sb.from('members').select('role').eq('uid',(await sb.auth.getUser()).data.user.id).maybeSingle(); return !!(data&&data.role==='admin');},
   async profiles(ids){
     const {data}=await sb.from('members').select('uid,name').in('uid',ids);
     const out={}; (data||[]).forEach(m=>{out[m.uid]={id:m.uid,name:m.name};});
@@ -583,7 +583,7 @@ window.claude={
 (async function(){
   const {data}=await sb.auth.getSession();
   if(data&&data.session){
-    const {data:m}=await sb.from('members').select('active').maybeSingle();
+    const {data:m}=await sb.from('members').select('active').eq('uid',(await sb.auth.getUser()).data.user.id).maybeSingle();
     if(m&&m.active){ document.getElementById('loginBox').style.display='none'; return; }
     await sb.auth.signOut();
   }
@@ -597,7 +597,7 @@ async function doLogin(){
   msg.textContent='جاري الدخول...';
   const {error}=await sb.auth.signInWithPassword({email:phone+'@xray-app.com',password:code});
   if(error){msg.textContent='الرقم أو الكود غلط: '+error.message+' | الإيميل المستخدم: '+phone+'@xray-app.com';return;}
-  const {data:m,error:me}=await sb.from('members').select('active').maybeSingle();
+  const {data:m,error:me}=await sb.from('members').select('active').eq('uid',(await sb.auth.getUser()).data.user.id).maybeSingle();
   if(!m||!m.active){await sb.auth.signOut(); msg.textContent='الحساب ده مش مفعّل. كلم الأدمن'+(me?' | خطأ: '+me.message:' | لا توجد بيانات للعضو')+(m?' | active='+m.active:'');return;}
   location.reload();
 }
