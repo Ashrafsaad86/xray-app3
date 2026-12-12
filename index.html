@@ -1856,7 +1856,6 @@ window.addEventListener('beforeprint',()=>{
 });
 window.addEventListener('afterprint',()=>{
   document.body.classList.remove('printing-dose');
-  document.getElementById('printRoot').innerHTML='';
 });
 
 let EV=[], evDev='M60', evYear=new Date().getFullYear(), evMonth=new Date().getMonth(), evDay=null, evQ='', evDelPending=null;
@@ -2313,8 +2312,7 @@ function printNow(){
   if(cls&&html){
     document.getElementById('printRoot').innerHTML=html;
     document.body.classList.add(cls);
-    const done=()=>{ document.body.classList.remove(cls); document.getElementById('printRoot').innerHTML=''; window.removeEventListener('afterprint',done); };
-    window.addEventListener('afterprint',done);
+    setTimeout(()=>{ document.body.classList.remove(cls); document.getElementById('printRoot').innerHTML=''; }, 120000);
   }
   window.print();
 }
