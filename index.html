@@ -343,6 +343,7 @@ body.viewer .adminonly{display:none!important}
     <small>جمارك دمياط</small>
   </div>
 <button id="pwBtn" class="pwbtn">تغيير الكود</button>
+<button id="logoutBtn" class="pwbtn">خروج</button>
 </header>
 
 <main>
@@ -2344,6 +2345,14 @@ document.addEventListener('DOMContentLoaded',function(){
     if(e2){ msg.textContent='تعذر الحفظ: '+e2.message; return; }
     msg.textContent='تم تغيير الكود بنجاح';
     setTimeout(()=>{ modal.style.display='none'; },1200);
+  });
+});
+
+document.addEventListener('DOMContentLoaded',function(){
+  document.getElementById('logoutBtn').addEventListener('click',async function(){
+    if(!confirm('تسجيل الخروج من التطبيق؟')) return;
+    await sb.auth.signOut();
+    location.reload();
   });
 });
 </script>
