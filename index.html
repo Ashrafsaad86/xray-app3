@@ -701,7 +701,7 @@ function periodView(){
   const from=rHalf===1?1:16, to=rHalf===1?15:new Date(rYear,rMonth+1,0).getDate();
   const mName=new Date(rYear,rMonth,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
   const hdr=letterhead()+'<div class="weekbar"><span>بيان بمعدلات الأداء عن النصف '+(rHalf===1?'الأول':'الثاني')+' من شهر '+mName+' &nbsp; (بداية من يوم ('+from+') حتى يوم ('+to+'))</span></div>';
-  let out='';
+  let out='<button class="rdact" data-prnow="1" style="width:100%;margin-bottom:12px;padding:12px">طباعة</button>';
   const sel='<div class="ctl act2 devsel" style="margin-bottom:14px">'+['M60','P60','G60',''].map(d=>{const on=(rDevFilter||'')===d;return '<button class="'+(on?'pbtn':'sbtn')+'" data-devsel="'+d+'">'+(d?d:'كل الأجهزة')+'</button>';}).join('')+'</div>';
   out=sel+out;
   DEVICES.filter(d=>!rDevFilter||d===rDevFilter).forEach(dev=>{
@@ -1070,7 +1070,7 @@ function medRender(){
   h+='<tr><td>توقيع العامل</td><td></td><td></td><td></td></tr></table></div>';
   const total=[0,1,2].reduce((a,i)=>a+medSum(i),0);
   h+='<div class="ftr"><span>الجرعة التراكمية الكلية خلال ثلاثة أشهر: <b id="medTotal">'+(+total.toFixed(3))+'</b></span></div>';
-  h+='<button class="save" id="medSave">حفظ السجل</button><div id="medMsg" class="hint"></div>';
+  h+='<button class="save" id="medSave">حفظ السجل</button><button class="rdact" data-prnow="1" style="width:100%;margin-top:8px;padding:12px">طباعة</button><div id="medMsg" class="hint"></div>';
   h=medPrintHead(e,r)+h+medPrintFoot();
   document.getElementById('medBody').innerHTML=h;
 }
@@ -1996,7 +1996,7 @@ function spHtml(){
     +'<div class="ftr"><span>الجرعة التراكمية الكلية خلال الأسبوع: <b id="spTotal">'+spTotal()+'</b></span></div>'
     +'<label class="fl">ملاحظات الأسبوع<textarea id="spNotes" rows="2" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+esc(spState.notes)+'</textarea></label>'
     +'<label class="fl">مسؤول الموقع<input type="text" id="spManager" value="'+esc(spState.manager)+'"></label>'
-    +'<button class="save" id="spSave">حفظ السجل</button><div class="hint" style="margin-top:8px">للطباعة اضغط Ctrl + P من نفس الشاشة</div><div id="spMsg" class="hint"></div>';
+    +'<button class="save" id="spSave">حفظ السجل</button><button class="rdact" data-prnow="1" style="width:100%;margin-top:8px;padding:12px">طباعة</button><div id="spMsg" class="hint"></div>';
   return h;
 }
 function spPrintHtml(){
@@ -2142,7 +2142,7 @@ function auDayHtml(){
   h+='</table></div>'+augAddHtml('D');
   h+='<label class="fl">الأحرف الأولى للمستخدم اليومي<input type="text" id="auInits" value="'+esc(auDraft.inits||'')+'"></label>';
   h+='<label class="fl">ملاحظات<input type="text" id="auDNotes" value="'+esc(auDraft.notes||'')+'"></label>';
-  h+='<button class="save" id="auSaveDay">حفظ التدقيق اليومي</button><div id="auMsg" class="hint"></div>';
+  h+='<button class="save" id="auSaveDay">حفظ التدقيق اليومي</button><button class="rdact" data-prnow="1" style="width:100%;margin-top:8px;padding:12px">طباعة</button><div id="auMsg" class="hint"></div>';
   return h;
 }
 async function augSaveLists(){
@@ -2176,7 +2176,7 @@ function auWeekHtml(){
     +'<tr><td>ضغط غاز SF6</td><td><input type="text" data-auwsf="press" value="'+esc(auWDraft.sf6.press||'')+'"></td></tr>'
     +'<tr><td>وحدات تعبئة غاز SF6</td><td><input type="text" data-auwsf="fill" value="'+esc(auWDraft.sf6.fill||'')+'"></td></tr></table></div>';
   h+='<label class="fl">ملاحظات الأسبوع<textarea id="auWNotes" rows="3" style="width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit">'+esc(auWDraft.notes||'')+'</textarea></label>';
-  h+='<button class="save" id="auSaveWeek">حفظ التدقيق الأسبوعي</button><div id="auWMsg" class="hint"></div>';
+  h+='<button class="save" id="auSaveWeek">حفظ التدقيق الأسبوعي</button><button class="rdact" data-prnow="1" style="width:100%;margin-top:8px;padding:12px">طباعة</button><div id="auWMsg" class="hint"></div>';
   return h;
 }
 async function auSaveWeek(){
@@ -2300,6 +2300,25 @@ function actRender(){
 }
 document.getElementById('actBody').addEventListener('input',e=>{ if(e.target.id==='actQ') actRender(); });
 document.querySelectorAll('[data-go="activity"]').forEach(el=>el.addEventListener('click',()=>{ actLoad().catch(()=>{}); }));
+
+function printNow(){
+  const on=document.querySelector('.screen.on'); const sec=on?on.id:'';
+  let cls=null, html=null;
+  if(sec==='medical'){
+    if(medTab==='spatial'&&spState){ cls='printing-sp'; html=spPrintHtml(); }
+    else if(medEmp!=null&&medState&&document.querySelector('#medBody .dose')){ cls='printing-dose'; html=medBuildPrint(); }
+  } else if(sec==='audit'){
+    if((auTab==='weekly'&&auWDraft)||(auTab==='daily'&&auDay!==null&&auDraft)){ cls='printing-au'; html=auPrintHtml(); }
+  }
+  if(cls&&html){
+    document.getElementById('printRoot').innerHTML=html;
+    document.body.classList.add(cls);
+    const done=()=>{ document.body.classList.remove(cls); document.getElementById('printRoot').innerHTML=''; window.removeEventListener('afterprint',done); };
+    window.addEventListener('afterprint',done);
+  }
+  window.print();
+}
+document.addEventListener('click',e=>{ if(e.target.closest('[data-prnow]')) printNow(); });
 </script>
 </body>
 </html>
