@@ -298,6 +298,11 @@ body.viewer .adminonly{display:none!important}
 .actrow b{color:var(--brown)}
 .actrow small{color:var(--muted)}
 .actsearch{width:100%;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:14px;margin-bottom:10px}
+.pwbtn{margin-inline-start:auto;background:#fff;color:#5C3A1E;border:0;border-radius:12px;padding:8px 12px;font:inherit;font-size:12px;font-weight:bold;cursor:pointer;white-space:nowrap}
+#pwModal{position:fixed;inset:0;z-index:250;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45);direction:rtl}
+#pwModal .box{background:var(--card);color:var(--text);border-radius:20px;padding:20px;width:min(92vw,360px)}
+#pwModal label{display:block;font-size:13px;color:var(--brown);margin-bottom:10px}
+#pwModal input{display:block;width:100%;margin-top:4px;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:15px}
 </style>
 </head>
 <body>
@@ -337,6 +342,7 @@ body.viewer .adminonly{display:none!important}
     <h1 id="title">إدارة الفحص بالأشعة</h1>
     <small>جمارك دمياط</small>
   </div>
+<button id="pwBtn" class="pwbtn">تغيير الكود</button>
 </header>
 
 <main>
@@ -2317,6 +2323,40 @@ function printNow(){
   window.print();
 }
 document.addEventListener('click',e=>{ if(e.target.closest('[data-prnow]')) printNow(); });
+
+(function(){
+  const btn=document.getElementById('pwBtn'), modal=document.getElementById('pwModal');
+  btn.addEventListener('click',()=>{ ['pwOld','pwNew','pwNew2'].forEach(i=>document.getElementById(i).value=''); document.getElementById('pwMsg').textContent=''; modal.style.display='flex'; });
+  document.getElementById('pwClose').addEventListener('click',()=>{ modal.style.display='none'; });
+  document.getElementById('pwSave').addEventListener('click',async()=>{
+    const msg=document.getElementById('pwMsg');
+    const oldC=document.getElementById('pwOld').value.trim(), n1=document.getElementById('pwNew').value.trim(), n2=document.getElementById('pwNew2').value.trim();
+    if(!oldC||!n1){ msg.textContent='اكتب الكود الحالي والجديد'; return; }
+    if(n1.length<6){ msg.textContent='الكود الجديد لازم يكون 6 أرقام أو أكتر'; return; }
+    if(n1!==n2){ msg.textContent='الكود الجديد مش متطابق في الخانتين'; return; }
+    if(n1===oldC){ msg.textContent='الكود الجديد لازم يكون مختلف عن القديم'; return; }
+    msg.textContent='جاري الحفظ...';
+    const {data:u}=await sb.auth.getUser();
+    if(!u||!u.user){ msg.textContent='لازم تسجل دخول الأول'; return; }
+    const {error:e1}=await sb.auth.signInWithPassword({email:u.user.email,password:oldC});
+    if(e1){ msg.textContent='الكود الحالي غلط'; return; }
+    const {error:e2}=await sb.auth.updateUser({password:n1});
+    if(e2){ msg.textContent='تعذر الحفظ: '+e2.message; return; }
+    msg.textContent='تم تغيير الكود بنجاح';
+    setTimeout(()=>{ modal.style.display='none'; },1200);
+  });
+})();
 </script>
+<div id="pwModal">
+  <div class="box">
+    <h2 style="color:var(--brown);font-size:18px;margin-bottom:12px">تغيير الكود</h2>
+    <label>الكود الحالي<input id="pwOld" type="password" inputmode="numeric"></label>
+    <label>الكود الجديد (6 أرقام أو أكتر)<input id="pwNew" type="password" inputmode="numeric"></label>
+    <label>اكتب الكود الجديد تاني<input id="pwNew2" type="password" inputmode="numeric"></label>
+    <button class="save" id="pwSave">حفظ الكود الجديد</button>
+    <button class="rdact" id="pwClose" style="width:100%;margin-top:8px;padding:10px">إلغاء</button>
+    <div id="pwMsg" class="hint"></div>
+  </div>
+</div>
 </body>
 </html>
