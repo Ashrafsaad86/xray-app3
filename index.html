@@ -1377,31 +1377,49 @@ async function flLoad(){
   flRender();
 }
 const FL_DEVS=['M60','P60','G60'];
+function flMatch(x){
+  if(flF.emp&&String(x.emp)!==flF.emp) return false;
+  if(flF.st==='open'&&x.status==='fixed') return false;
+  if(flF.st==='fixed'&&x.status!=='fixed') return false;
+  if(flF.q){ const hay=[x.text,x.empName,x.fixNote||''].join(' ').toLowerCase(); if(!hay.includes(flF.q.toLowerCase())) return false; }
+  return true;
+}
+function flFilterText(){
+  const parts=[]; if(flF.emp){ const e=EMP.find(x=>String(x.id)===flF.emp); parts.push('الشخص: '+(e?e.name:'')); }
+  if(flF.st) parts.push('الحالة: '+(flF.st==='open'?'مفتوحة':'تم الإصلاح'));
+  if(flF.q) parts.push('بحث: '+flF.q);
+  return parts.length?parts.join(' | '):'كل الأعطال';
+}
+function flFilterBar(){
+  return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">'
+    +'<select data-flf="emp" style="padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px"><option value="">كل الأشخاص</option>'+EMP.map(e=>'<option value="'+e.id+'"'+(flF.emp===String(e.id)?' selected':'')+'>'+esc(e.name)+'</option>').join('')+'</select>'
+    +'<select data-flf="st" style="padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px"><option value="">كل الحالات</option><option value="open"'+(flF.st==='open'?' selected':'')+'>مفتوحة</option><option value="fixed"'+(flF.st==='fixed'?' selected':'')+'>تم الإصلاح</option></select>'
+    +'<input type="text" data-flf="q" value="'+esc(flF.q)+'" placeholder="بحث في وصف العطل أو الشخص" style="grid-column:1 / span 2;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px">'
+    +'</div>';
+}
 function flStatData(){
   const r=skRange(flStY,flStM,flStH);
-  const list=FL.filter(x=>flDevOf(x)===flDev&&x.date>=r.from&&x.date<=r.to).sort((a,b)=>a.date.localeCompare(b.date));
+  const list=FL.filter(x=>flDevOf(x)===flDev&&x.date>=r.from&&x.date<=r.to&&flMatch(x)).sort((a,b)=>a.date.localeCompare(b.date));
   const open=list.filter(x=>x.status!=='fixed').length, fixed=list.length-open;
   const byP={}; list.forEach(x=>{ byP[x.empName]=(byP[x.empName]||0)+1; });
   return {list,r,open,fixed,byP};
 }
 function flStatBody(){
   const d=flStatData();
-  const cards='<div class="stcards"><div class="stcard"><b>'+d.list.length+'</b><span>إجمالي الأعطال</span></div><div class="stcard"><b>'+d.open+'</b><span>مفتوحة</span></div><div class="stcard"><b>'+d.fixed+'</b><span>تم إصلاحها</span></div><div class="stcard"><b>'+Object.keys(d.byP).length+'</b><span>عدد الأشخاص اللي سجلوا</span></div></div>';
-  const people='<h3 class="devh">حسب الشخص اللي سجل</h3><div class="stwrap"><table class="sttbl"><tr><th>الاسم</th><th>عدد الأعطال</th></tr>'+(Object.keys(d.byP).length?Object.keys(d.byP).map(k=>'<tr><td>'+esc(k)+'</td><td>'+d.byP[k]+'</td></tr>').join(''):'<tr><td colspan="2">مفيش أعطال</td></tr>')+'</table></div>';
-  const rows='<h3 class="devh">تفاصيل الأعطال</h3><div class="stwrap"><table class="sttbl"><tr><th>التاريخ</th><th>الشخص</th><th>وصف العطل</th><th>الحالة</th><th>تاريخ الإصلاح</th><th>اتصلح بواسطة</th><th>ملاحظات الإصلاح</th></tr>'
-    +(d.list.length?d.list.map(x=>'<tr><td>'+esc(dfmt(x.date))+'</td><td>'+esc(x.empName)+'</td><td style="text-align:right">'+esc(x.text)+'</td><td>'+(x.status==='fixed'?'تم الإصلاح':'مفتوح')+'</td><td>'+esc(x.fixDate?dfmt(x.fixDate):'')+'</td><td>'+esc(x.fixBy||'')+'</td><td style="text-align:right">'+esc(x.fixNote||'')+'</td></tr>').join(''):'<tr><td colspan="7">مفيش أعطال في الفترة دي</td></tr>')+'</table></div>';
-  return cards+people+rows;
+  return '<h3 class="devh">جدول الأعطال ('+d.list.length+')</h3><div class="stwrap"><table class="sttbl"><tr><th>م</th><th>التاريخ</th><th>الشخص</th><th>وصف العطل</th><th>الحالة</th><th>تاريخ الإصلاح</th><th>اتصلح بواسطة</th><th>ملاحظات الإصلاح</th></tr>'
+    +(d.list.length?d.list.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(dfmt(x.date))+'</td><td>'+esc(x.empName)+'</td><td style="text-align:right">'+esc(x.text)+'</td><td>'+(x.status==='fixed'?'تم الإصلاح':'مفتوح')+'</td><td>'+esc(x.fixDate?dfmt(x.fixDate):'')+'</td><td>'+esc(x.fixBy||'')+'</td><td style="text-align:right">'+esc(x.fixNote||'')+'</td></tr>').join(''):'<tr><td colspan="8">مفيش أعطال في الفترة دي</td></tr>')
+    +'</table></div>';
 }
 function flStatHtml(){
   const r=skRange(flStY,flStM,flStH);
   return flDevBar(true)+'<div class="ycontrol"><button class="wk" data-flym="1">›</button><span>'+r.label+'</span><button class="wk" data-flym="-1">‹</button></div>'
     +'<div class="ctl act2" style="margin-bottom:12px"><button class="'+(flStH===1?'pbtn':'sbtn')+'" data-flh="1">النصف الأول</button><button class="'+(flStH===2?'pbtn':'sbtn')+'" data-flh="2">النصف الثاني</button></div>'
-    +flStatBody()+'<button class="rdact" data-prnow="1" style="width:100%;margin-top:10px;padding:12px">طباعة الإحصائية</button>';
+    +flFilterBar()+flStatBody()+'<button class="rdact" data-prnow="1" style="width:100%;margin-top:10px;padding:12px">طباعة الإحصائية</button>';
 }
 function flStatPrintHtml(){
   const r=skRange(flStY,flStM,flStH);
   return '<div class="ptext">وزارة المالية<br>مصلحة الجمارك<br>قطاع الالتزام التجارى<br>الإدارة المركزية لتكنولوجيا الالتزام<br>الإدارة العامة لمتابعة التشغيل</div>'
-    +'<h2>إحصائية الأعطال – جهاز '+esc(flDev)+'</h2><div class="pline"><b>الفترة:</b> '+esc(r.label)+'</div>'
+    +'<h2>إحصائية الأعطال – جهاز '+esc(flDev)+'</h2><div class="pline"><b>الفترة:</b> '+esc(r.label)+'</div><div class="pline"><b>التصفية:</b> '+esc(flFilterText())+'</div>'
     +flStatBody().replace(/sttbl/g,'pt')
     +'<div class="pline" style="margin-top:12px">توقيع المسؤول: ______________________</div>';
 }
@@ -1747,6 +1765,29 @@ async function skLoad(){
 function skDevBar(){
   return '<div class="ctl act2" style="margin-bottom:8px"><button class="'+(skView==='cal'?'pbtn':'sbtn')+'" data-skview="cal">التقويم</button><button class="'+(skView==='stat'?'pbtn':'sbtn')+'" data-skview="stat">إحصائية نصف شهر</button></div><div class="ctl act2" style="margin-bottom:12px">'+P_DEVS.map(d=>'<button class="'+(skDev===d?'pbtn':'sbtn')+'" data-skdev="'+d+'">'+d+'</button>').join('')+'</div>';
 }
+let skF={kind:'',emp:'',st:'',q:''}, flF={emp:'',st:'',q:''};
+function skMatch(x){
+  if(skF.kind&&x.kind!==skF.kind) return false;
+  if(skF.emp&&String(x.emp)!==skF.emp) return false;
+  if(skF.st&&x.status!==skF.st) return false;
+  if(skF.q){ const hay=[x.item,x.element,(x.decls||[]).join(' '),(x.containers||[]).join(' '),x.empName].join(' ').toLowerCase(); if(!hay.includes(skF.q.toLowerCase())) return false; }
+  return true;
+}
+function skFilterText(){
+  const parts=[]; if(skF.kind) parts.push('النوع: '+skF.kind);
+  if(skF.emp){ const e=EMP.find(x=>String(x.id)===skF.emp); parts.push('الشخص: '+(e?e.name:'')); }
+  if(skF.st) parts.push('المتابعة: '+skF.st);
+  if(skF.q) parts.push('بحث: '+skF.q);
+  return parts.length?parts.join(' | '):'كل الاشتباهات';
+}
+function skFilterBar(){
+  return '<div class="sfilter" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">'
+    +'<select data-skf="kind" style="padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px"><option value="">كل الأنواع</option>'+SK_KINDS.map(k=>'<option'+(skF.kind===k?' selected':'')+'>'+k+'</option>').join('')+'</select>'
+    +'<select data-skf="emp" style="padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px"><option value="">كل الأشخاص</option>'+EMP.map(e=>'<option value="'+e.id+'"'+(skF.emp===String(e.id)?' selected':'')+'>'+esc(e.name)+'</option>').join('')+'</select>'
+    +'<select data-skf="st" style="padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px"><option value="">كل المتابعة</option>'+SK_STATUS.map(k=>'<option'+(skF.st===k?' selected':'')+'>'+k+'</option>').join('')+'</select>'
+    +'<input type="text" data-skf="q" value="'+esc(skF.q)+'" placeholder="بحث بالصنف أو العنصر أو رقم البيان/الحاوية" style="padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px">'
+    +'</div>';
+}
 function skRange(y,m,h){
   const last=new Date(y,m+1,0).getDate();
   const mm=String(m+1).padStart(2,'0');
@@ -1755,7 +1796,7 @@ function skRange(y,m,h){
 }
 function skStatData(){
   const r=skRange(skStY,skStM,skStH);
-  const list=SK.filter(x=>x.device===skDev&&x.date>=r.from&&x.date<=r.to).sort((a,b)=>(a.date+String(a.time)).localeCompare(b.date+String(b.time)));
+  const list=SK.filter(x=>x.device===skDev&&x.date>=r.from&&x.date<=r.to&&skMatch(x)).sort((a,b)=>(a.date+String(a.time)).localeCompare(b.date+String(b.time)));
   const kinds={}; SK_KINDS.forEach(k=>kinds[k]=0);
   const st={}; SK_STATUS.forEach(k=>st[k]=0);
   const dirs={'صادر':0,'وارد':0,'ترانزيت':0};
@@ -1764,29 +1805,25 @@ function skStatData(){
   return {list,r,kinds,st,dirs,decls,conts};
 }
 function skStatTable(list){
-  return '<table class="sttbl"><tr><th>التاريخ</th><th>الوقت</th><th>البيان الجمركي</th><th>الاتجاه</th><th>الحاويات</th><th>الشخص</th><th>الصنف</th><th>عنصر الاشتباه</th><th>النوع</th><th>المتابعة</th><th>النتيجة</th></tr>'
-   +(list.length?list.map(x=>'<tr><td>'+esc(dfmt(x.date))+'</td><td>'+esc(x.time)+'</td><td>'+esc((x.decls||[]).join('، '))+'</td><td>'+esc(x.dir||'')+'</td><td>'+esc((x.containers||[]).join('، '))+'</td><td>'+esc(x.empName)+'</td><td>'+esc(x.item)+'</td><td>'+esc(x.element)+'</td><td>'+esc(x.kind)+'</td><td>'+esc(x.status)+'</td><td style="text-align:right">'+esc(x.result||'')+'</td></tr>').join(''):'<tr><td colspan="11">مفيش اشتباهات في الفترة دي</td></tr>')
+  return '<table class="sttbl"><tr><th>م</th><th>التاريخ</th><th>الوقت</th><th>البيان الجمركي</th><th>الاتجاه</th><th>الحاويات</th><th>الشخص</th><th>الصنف</th><th>عنصر الاشتباه</th><th>النوع</th><th>المتابعة</th><th>النتيجة</th></tr>'
+   +(list.length?list.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(dfmt(x.date))+'</td><td>'+esc(x.time)+'</td><td>'+esc((x.decls||[]).join('، '))+'</td><td>'+esc(x.dir||'')+'</td><td>'+esc((x.containers||[]).join('، '))+'</td><td>'+esc(x.empName)+'</td><td>'+esc(x.item)+'</td><td>'+esc(x.element)+'</td><td>'+esc(x.kind)+'</td><td>'+esc(x.status)+'</td><td style="text-align:right">'+esc(x.result||'')+'</td></tr>').join(''):'<tr><td colspan="12">مفيش اشتباهات في الفترة دي</td></tr>')
    +'</table>';
 }
 function skStatBody(){
   const d=skStatData();
-  const cards='<div class="stcards"><div class="stcard"><b>'+d.list.length+'</b><span>إجمالي الاشتباهات</span></div><div class="stcard"><b>'+d.conts+'</b><span>عدد الحاويات</span></div><div class="stcard"><b>'+d.decls+'</b><span>عدد البيانات الجمركية</span></div><div class="stcard"><b>'+d.st['قيد المتابعة']+'</b><span>قيد المتابعة</span></div></div>';
-  const byKind='<h3 class="devh">حسب نوع الاشتباه</h3><div class="stwrap"><table class="sttbl"><tr>'+SK_KINDS.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr><tr>'+SK_KINDS.map(k=>'<td>'+d.kinds[k]+'</td>').join('')+'</tr></table></div>';
-  const byStatus='<h3 class="devh">حسب المتابعة</h3><div class="stwrap"><table class="sttbl"><tr>'+SK_STATUS.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr><tr>'+SK_STATUS.map(k=>'<td>'+d.st[k]+'</td>').join('')+'</tr></table></div>';
-  const byDir='<h3 class="devh">حسب الاتجاه</h3><div class="stwrap"><table class="sttbl"><tr><th>صادر</th><th>وارد</th><th>ترانزيت</th></tr><tr><td>'+d.dirs['صادر']+'</td><td>'+d.dirs['وارد']+'</td><td>'+d.dirs['ترانزيت']+'</td></tr></table></div>';
-  return cards+byKind+byStatus+byDir+'<h3 class="devh">تفاصيل الاشتباهات</h3><div class="stwrap">'+skStatTable(d.list)+'</div>';
+  return '<h3 class="devh">جدول الضبطيات والاشتباهات ('+d.list.length+')</h3><div class="stwrap">'+skStatTable(d.list)+'</div>';
 }
 function skStatHtml(){
   const r=skRange(skStY,skStM,skStH);
   return '<div class="ycontrol"><button class="wk" data-skym="1">›</button><span>'+r.label+'</span><button class="wk" data-skym="-1">‹</button></div>'
     +'<div class="ctl act2" style="margin-bottom:12px"><button class="'+(skStH===1?'pbtn':'sbtn')+'" data-skh="1">النصف الأول</button><button class="'+(skStH===2?'pbtn':'sbtn')+'" data-skh="2">النصف الثاني</button></div>'
-    +skStatBody()+'<button class="rdact" data-prnow="1" style="width:100%;margin-top:10px;padding:12px">طباعة الإحصائية</button>';
+    +skFilterBar()+skStatBody()+'<button class="rdact" data-prnow="1" style="width:100%;margin-top:10px;padding:12px">طباعة الإحصائية</button>';
 }
 function skStatPrintHtml(){
   const r=skRange(skStY,skStM,skStH);
   const dev=skDev||'';
   return '<div class="ptext">وزارة المالية<br>مصلحة الجمارك<br>قطاع الالتزام التجارى<br>الإدارة المركزية لتكنولوجيا الالتزام<br>الإدارة العامة لمتابعة التشغيل</div>'
-    +'<h2>إحصائية الضبطيات والاشتباهات – جهاز '+esc(dev)+'</h2><div class="pline"><b>الفترة:</b> '+esc(r.label)+'</div>'
+    +'<h2>إحصائية الضبطيات والاشتباهات – جهاز '+esc(dev)+'</h2><div class="pline"><b>الفترة:</b> '+esc(r.label)+'</div><div class="pline"><b>التصفية:</b> '+esc(skFilterText())+'</div>'
     +skStatBody().replace(/class="stwrap"/g,'class="stwrap"').replace(/sttbl/g,'pt')
     +'<div class="pline" style="margin-top:12px">توقيع المسؤول: ______________________</div>';
 }
@@ -2567,6 +2604,21 @@ function auMonthPrintHtml(mode){
 }
 document.getElementById('auBody').addEventListener('click',e=>{
   const pm=e.target.closest('[data-prmonth]'); if(pm){ auPrintMode=pm.dataset.prmonth; printNow(); }
+});
+
+document.getElementById('skBody').addEventListener('change',e=>{
+  const f=e.target.closest('[data-skf]'); if(!f) return;
+  skF[f.dataset.skf]=f.value; skRender();
+});
+document.getElementById('skBody').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.dataset.skf){ skF[e.target.dataset.skf]=e.target.value; skRender(); }
+});
+document.getElementById('flBody').addEventListener('change',e=>{
+  const f=e.target.closest('[data-flf]'); if(!f) return;
+  flF[f.dataset.flf]=f.value; flRender();
+});
+document.getElementById('flBody').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.dataset.flf){ flF[e.target.dataset.flf]=e.target.value; flRender(); }
 });
 </script>
 <div id="pwModal">
