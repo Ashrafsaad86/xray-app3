@@ -1,0 +1,19 @@
+{
+  "name": "إدارة الفحص بالأشعة - دمياط",
+  "short_name": "الفحص بالأشعة",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBF8F2",
+  "theme_color": "#5C3A1E",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
