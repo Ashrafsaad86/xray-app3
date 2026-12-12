@@ -2,6 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#5C3A1E">
+<link rel="icon" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-512.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>إدارة الفحص بالأشعة - دمياط</title>
 <style>
@@ -317,6 +321,25 @@ body.printing-cbc>*:not(#printRoot),body.printing-rates>*:not(#printRoot){displa
   @page{size:A4;margin:8mm}
 }
 #printRoot .cbc-t{width:100%;border-collapse:collapse}
+
+.stcards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stcard b{display:block;font-size:20px;color:var(--brown)}
+.stcard span{font-size:12px;color:var(--muted)}
+.sttbl{width:100%;border-collapse:collapse;font-size:11px;background:var(--card)}
+.sttbl th,.sttbl td{border:1px solid var(--line);padding:5px 4px;text-align:center}
+.sttbl th{background:var(--yellow-soft);color:var(--brown)}
+.stwrap{overflow-x:auto;border-radius:14px;margin-bottom:12px}
+body.printing-stat>*:not(#printRoot),body.printing-aumonth>*:not(#printRoot){display:none!important}
+@media print{
+  body.printing-stat #printRoot,body.printing-aumonth #printRoot{display:block!important;direction:rtl;font-family:Tahoma,Arial,sans-serif;color:#000;background:#fff;height:auto!important;overflow:visible!important}
+  body.printing-stat #printRoot .pt,body.printing-aumonth #printRoot .pt{width:100%;border-collapse:collapse;font-size:9px}
+  body.printing-stat #printRoot .pt th,body.printing-stat #printRoot .pt td,body.printing-aumonth #printRoot .pt th,body.printing-aumonth #printRoot .pt td{border:1px solid #000;padding:2px 3px;text-align:center;color:#000}
+  body.printing-stat #printRoot h2,body.printing-aumonth #printRoot h2{font-size:13px;text-align:center;margin:4px 0;color:#000}
+  body.printing-stat #printRoot .pline,body.printing-aumonth #printRoot .pline{font-size:10px;margin:3px 0}
+  body.printing-stat #printRoot .ptext,body.printing-aumonth #printRoot .ptext{text-align:center;font-size:9px;font-weight:bold;line-height:1.3}
+  @page{size:A4 landscape;margin:6mm}
+}
 </style>
 </head>
 <body>
@@ -1306,7 +1329,7 @@ function flLegend(){
     +'<span><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#DCEBFA;vertical-align:middle"></span> يوم عادي</span></div>';
 }
 function flDevBar(noAdd){
-  return '<div class="ctl act2" style="margin-bottom:12px">'+FL_DEVS.map(d=>'<button class="'+(flDev===d?'pbtn':'sbtn')+'" data-fdev="'+d+'">'+d+'</button>').join('')+'</div>'
+  return '<div class="ctl act2" style="margin-bottom:8px"><button class="'+(FLV==='cal'?'pbtn':'sbtn')+'" data-flview="cal">التقويم</button><button class="'+(FLV==='stat'?'pbtn':'sbtn')+'" data-flview="stat">إحصائية نصف شهر</button></div><div class="ctl act2" style="margin-bottom:12px">'+FL_DEVS.map(d=>'<button class="'+(flDev===d?'pbtn':'sbtn')+'" data-fdev="'+d+'">'+d+'</button>').join('')+'</div>'
     +(noAdd?'':'<button class="save" data-fadd="1" style="margin-bottom:12px">+ تسجيل عطل في تاريخ محدد</button>');
 }
 function flAddHtml(){
@@ -1338,9 +1361,39 @@ async function flLoad(){
   flRender();
 }
 const FL_DEVS=['M60','P60','G60'];
+function flStatData(){
+  const r=skRange(flStY,flStM,flStH);
+  const list=FL.filter(x=>flDevOf(x)===flDev&&x.date>=r.from&&x.date<=r.to).sort((a,b)=>a.date.localeCompare(b.date));
+  const open=list.filter(x=>x.status!=='fixed').length, fixed=list.length-open;
+  const byP={}; list.forEach(x=>{ byP[x.empName]=(byP[x.empName]||0)+1; });
+  return {list,r,open,fixed,byP};
+}
+function flStatBody(){
+  const d=flStatData();
+  const cards='<div class="stcards"><div class="stcard"><b>'+d.list.length+'</b><span>إجمالي الأعطال</span></div><div class="stcard"><b>'+d.open+'</b><span>مفتوحة</span></div><div class="stcard"><b>'+d.fixed+'</b><span>تم إصلاحها</span></div><div class="stcard"><b>'+Object.keys(d.byP).length+'</b><span>عدد الأشخاص اللي سجلوا</span></div></div>';
+  const people='<h3 class="devh">حسب الشخص اللي سجل</h3><div class="stwrap"><table class="sttbl"><tr><th>الاسم</th><th>عدد الأعطال</th></tr>'+(Object.keys(d.byP).length?Object.keys(d.byP).map(k=>'<tr><td>'+esc(k)+'</td><td>'+d.byP[k]+'</td></tr>').join(''):'<tr><td colspan="2">مفيش أعطال</td></tr>')+'</table></div>';
+  const rows='<h3 class="devh">تفاصيل الأعطال</h3><div class="stwrap"><table class="sttbl"><tr><th>التاريخ</th><th>الشخص</th><th>وصف العطل</th><th>الحالة</th><th>تاريخ الإصلاح</th><th>اتصلح بواسطة</th><th>ملاحظات الإصلاح</th></tr>'
+    +(d.list.length?d.list.map(x=>'<tr><td>'+esc(dfmt(x.date))+'</td><td>'+esc(x.empName)+'</td><td style="text-align:right">'+esc(x.text)+'</td><td>'+(x.status==='fixed'?'تم الإصلاح':'مفتوح')+'</td><td>'+esc(x.fixDate?dfmt(x.fixDate):'')+'</td><td>'+esc(x.fixBy||'')+'</td><td style="text-align:right">'+esc(x.fixNote||'')+'</td></tr>').join(''):'<tr><td colspan="7">مفيش أعطال في الفترة دي</td></tr>')+'</table></div>';
+  return cards+people+rows;
+}
+function flStatHtml(){
+  const r=skRange(flStY,flStM,flStH);
+  return flDevBar(true)+'<div class="ycontrol"><button class="wk" data-flym="1">›</button><span>'+r.label+'</span><button class="wk" data-flym="-1">‹</button></div>'
+    +'<div class="ctl act2" style="margin-bottom:12px"><button class="'+(flStH===1?'pbtn':'sbtn')+'" data-flh="1">النصف الأول</button><button class="'+(flStH===2?'pbtn':'sbtn')+'" data-flh="2">النصف الثاني</button></div>'
+    +flStatBody()+PB;
+}
+function flStatPrintHtml(){
+  const r=skRange(flStY,flStM,flStH);
+  return '<div class="ptext">وزارة المالية<br>مصلحة الجمارك<br>قطاع الالتزام التجارى<br>الإدارة المركزية لتكنولوجيا الالتزام<br>الإدارة العامة لمتابعة التشغيل</div>'
+    +'<h2>إحصائية الأعطال – جهاز '+esc(flDev)+'</h2><div class="pline"><b>الفترة:</b> '+esc(r.label)+'</div>'
+    +flStatBody().replace(/sttbl/g,'pt')
+    +'<div class="pline" style="margin-top:12px">توقيع المسؤول: ______________________</div>';
+}
+
 function flRender(){
   const b=document.getElementById('flBody');
   if(flAdd){ b.innerHTML=flAddHtml(); return; }
+  if(FLV==='stat'){ b.innerHTML=flStatHtml(); return; }
   if(flMonth===null){
     let h=flDevBar()+flLegend()+'<div class="ycontrol"><button class="wk" data-fy="1">›</button><span>'+flYear+'</span><button class="wk" data-fy="-1">‹</button></div><div class="mgrid">';
     for(let m=0;m<12;m++){
@@ -1419,6 +1472,9 @@ document.getElementById('flBody').addEventListener('click',e=>{
   if(t.closest('#faSave')){flAddSave();return;}
   if(t.closest('[data-fadd]')){flAdd=true;flFixId=null;flRender();return;}
   const fdv=t.closest('[data-fdev]'); if(fdv){flDev=fdv.dataset.fdev;flFixId=null;flRender();return;}
+  const fvw=t.closest('[data-flview]'); if(fvw){FLV=fvw.dataset.flview; flRender(); return;}
+  const fym=t.closest('[data-flym]'); if(fym){ flStM+=Number(fym.dataset.flym); if(flStM<0){flStM=11;flStY--;} if(flStM>11){flStM=0;flStY++;} flRender(); return; }
+  const fh=t.closest('[data-flh]'); if(fh){ flStH=Number(fh.dataset.flh); flRender(); return; }
   const fy=t.closest('[data-fy]'); if(fy){flYear+=Number(fy.dataset.fy);flRender();return;}
   const fm=t.closest('[data-fm]'); if(fm){flMonth=Number(fm.dataset.fm);flDay=null;flRender();return;}
   const fd=t.closest('[data-fd]'); if(fd){flDay=Number(fd.dataset.fd);flDelPending=null;flFixId=null;flRender();return;}
@@ -1661,6 +1717,7 @@ document.getElementById('postBody').addEventListener('change',e=>{
 });
 document.querySelectorAll('[data-go="posts"]').forEach(el=>el.addEventListener('click',()=>{pNav={top:null,sub:null,dev:null,emp:null};pDelPending=null;pLoad().catch(()=>{});}));
 
+let skView='cal', skStY=new Date().getFullYear(), skStM=new Date().getMonth(), skStH=1, FLV='cal', flStY=new Date().getFullYear(), flStM=new Date().getMonth(), flStH=1;
 let SK=[], skDev=null, skYear=new Date().getFullYear(), skMonth=new Date().getMonth(), skDay=null, skDelPending=null;
 const SK_KINDS=['كثافات مختلفة','أصناف مختلفة','محضر اشتباه'];
 const SK_STATUS=['قيد المتابعة','مطابق','مخالف','تم تحرير محضر'];
@@ -1673,10 +1730,55 @@ async function skLoad(){
   skRender();
 }
 function skDevBar(){
-  return '<div class="ctl act2" style="margin-bottom:12px">'+P_DEVS.map(d=>'<button class="'+(skDev===d?'pbtn':'sbtn')+'" data-skdev="'+d+'">'+d+'</button>').join('')+'</div>';
+  return '<div class="ctl act2" style="margin-bottom:8px"><button class="'+(skView==='cal'?'pbtn':'sbtn')+'" data-skview="cal">التقويم</button><button class="'+(skView==='stat'?'pbtn':'sbtn')+'" data-skview="stat">إحصائية نصف شهر</button></div><div class="ctl act2" style="margin-bottom:12px">'+P_DEVS.map(d=>'<button class="'+(skDev===d?'pbtn':'sbtn')+'" data-skdev="'+d+'">'+d+'</button>').join('')+'</div>';
 }
+function skRange(y,m,h){
+  const last=new Date(y,m+1,0).getDate();
+  const mm=String(m+1).padStart(2,'0');
+  const from=(h===1?1:16), to=(h===1?15:last);
+  return {from:y+'-'+mm+'-'+String(from).padStart(2,'0'), to:y+'-'+mm+'-'+String(to).padStart(2,'0'), label:(h===1?'النصف الأول (1 - 15)':'النصف الثاني (16 - '+last+')')+' من '+new Date(y,m,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'})};
+}
+function skStatData(){
+  const r=skRange(skStY,skStM,skStH);
+  const list=SK.filter(x=>x.device===skDev&&x.date>=r.from&&x.date<=r.to).sort((a,b)=>(a.date+String(a.time)).localeCompare(b.date+String(b.time)));
+  const kinds={}; SK_KINDS.forEach(k=>kinds[k]=0);
+  const st={}; SK_STATUS.forEach(k=>st[k]=0);
+  const dirs={'صادر':0,'وارد':0,'ترانزيت':0};
+  let decls=0, conts=0;
+  list.forEach(x=>{ kinds[x.kind]=(kinds[x.kind]||0)+1; st[x.status]=(st[x.status]||0)+1; if(x.dir) dirs[x.dir]=(dirs[x.dir]||0)+1; decls+=(x.decls||[]).length; conts+=(x.containers||[]).length; });
+  return {list,r,kinds,st,dirs,decls,conts};
+}
+function skStatTable(list){
+  return '<table class="sttbl"><tr><th>التاريخ</th><th>الوقت</th><th>البيان الجمركي</th><th>الاتجاه</th><th>الحاويات</th><th>الشخص</th><th>الصنف</th><th>عنصر الاشتباه</th><th>النوع</th><th>المتابعة</th><th>النتيجة</th></tr>'
+   +(list.length?list.map(x=>'<tr><td>'+esc(dfmt(x.date))+'</td><td>'+esc(x.time)+'</td><td>'+esc((x.decls||[]).join('، '))+'</td><td>'+esc(x.dir||'')+'</td><td>'+esc((x.containers||[]).join('، '))+'</td><td>'+esc(x.empName)+'</td><td>'+esc(x.item)+'</td><td>'+esc(x.element)+'</td><td>'+esc(x.kind)+'</td><td>'+esc(x.status)+'</td><td style="text-align:right">'+esc(x.result||'')+'</td></tr>').join(''):'<tr><td colspan="11">مفيش اشتباهات في الفترة دي</td></tr>')
+   +'</table>';
+}
+function skStatBody(){
+  const d=skStatData();
+  const cards='<div class="stcards"><div class="stcard"><b>'+d.list.length+'</b><span>إجمالي الاشتباهات</span></div><div class="stcard"><b>'+d.conts+'</b><span>عدد الحاويات</span></div><div class="stcard"><b>'+d.decls+'</b><span>عدد البيانات الجمركية</span></div><div class="stcard"><b>'+d.st['قيد المتابعة']+'</b><span>قيد المتابعة</span></div></div>';
+  const byKind='<h3 class="devh">حسب نوع الاشتباه</h3><div class="stwrap"><table class="sttbl"><tr>'+SK_KINDS.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr><tr>'+SK_KINDS.map(k=>'<td>'+d.kinds[k]+'</td>').join('')+'</tr></table></div>';
+  const byStatus='<h3 class="devh">حسب المتابعة</h3><div class="stwrap"><table class="sttbl"><tr>'+SK_STATUS.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr><tr>'+SK_STATUS.map(k=>'<td>'+d.st[k]+'</td>').join('')+'</tr></table></div>';
+  const byDir='<h3 class="devh">حسب الاتجاه</h3><div class="stwrap"><table class="sttbl"><tr><th>صادر</th><th>وارد</th><th>ترانزيت</th></tr><tr><td>'+d.dirs['صادر']+'</td><td>'+d.dirs['وارد']+'</td><td>'+d.dirs['ترانزيت']+'</td></tr></table></div>';
+  return cards+byKind+byStatus+byDir+'<h3 class="devh">تفاصيل الاشتباهات</h3><div class="stwrap">'+skStatTable(d.list)+'</div>';
+}
+function skStatHtml(){
+  const r=skRange(skStY,skStM,skStH);
+  return '<div class="ycontrol"><button class="wk" data-skym="1">›</button><span>'+r.label+'</span><button class="wk" data-skym="-1">‹</button></div>'
+    +'<div class="ctl act2" style="margin-bottom:12px"><button class="'+(skStH===1?'pbtn':'sbtn')+'" data-skh="1">النصف الأول</button><button class="'+(skStH===2?'pbtn':'sbtn')+'" data-skh="2">النصف الثاني</button></div>'
+    +skStatBody()+PB;
+}
+function skStatPrintHtml(){
+  const r=skRange(skStY,skStM,skStH);
+  const dev=skDev||'';
+  return '<div class="ptext">وزارة المالية<br>مصلحة الجمارك<br>قطاع الالتزام التجارى<br>الإدارة المركزية لتكنولوجيا الالتزام<br>الإدارة العامة لمتابعة التشغيل</div>'
+    +'<h2>إحصائية الضبطيات والاشتباهات – جهاز '+esc(dev)+'</h2><div class="pline"><b>الفترة:</b> '+esc(r.label)+'</div>'
+    +skStatBody().replace(/class="stwrap"/g,'class="stwrap"').replace(/sttbl/g,'pt')
+    +'<div class="pline" style="margin-top:12px">توقيع المسؤول: ______________________</div>';
+}
+
 function skRender(){
   const b=document.getElementById('skBody');
+  if(skView==='stat'){ b.innerHTML=skDevBar()+skStatHtml(); return; }
   if(!skDev){
     b.innerHTML='<p class="hint" style="margin-bottom:12px">اختار الجهاز</p>'+P_DEVS.map(d=>{const n=SK.filter(x=>x.device===d).length; return '<button class="arow" data-skdev="'+d+'"><b>'+d+'</b><br><small>عدد الاشتباهات المسجلة: '+n+'</small></button>';}).join('');
     return;
@@ -1760,6 +1862,9 @@ async function skDelete(id){
 document.getElementById('skBody').addEventListener('click',e=>{
   const t=e.target;
   const dv=t.closest('[data-skdev]'); if(dv){skDev=dv.dataset.skdev; skDay=null; skRender(); return;}
+  const sv=t.closest('[data-skview]'); if(sv){skView=sv.dataset.skview; skDay=null; skRender(); return;}
+  const sym=t.closest('[data-skym]'); if(sym){ skStM+=Number(sym.dataset.skym); if(skStM<0){skStM=11;skStY--;} if(skStM>11){skStM=0;skStY++;} skRender(); return; }
+  const sh=t.closest('[data-skh]'); if(sh){ skStH=Number(sh.dataset.skh); skRender(); return; }
   const mv=t.closest('[data-skm]'); if(mv){ skMonth+=Number(mv.dataset.skm); if(skMonth<0){skMonth=11;skYear--;} if(skMonth>11){skMonth=0;skYear++;} skRender(); return; }
   const dy=t.closest('[data-skd]'); if(dy){skDay=Number(dy.dataset.skd); skDelPending=null; skRender(); return;}
   if(t.closest('[data-skback]')){ if(skDay!==null) skDay=null; else skDev=null; skRender(); return; }
@@ -2104,6 +2209,9 @@ function auDayStatus(d){
   if(vals.length) return 'pass';
   return '';
 }
+function auMonthBtn(mode){
+  return '<button class="rdact" data-prmonth="'+mode+'" style="width:100%;margin:8px 0;padding:12px">طباعة '+(mode==='daily'?'التدقيق اليومي':'التدقيق الأسبوعي')+' للشهر كامل</button>';
+}
 function auTabsHtml(){
   return '<div class="ctl act2" style="margin-bottom:10px">'+P_DEVS.map(d=>'<button class="'+(auDev===d?'pbtn':'sbtn')+'" data-audev="'+d+'">'+d+'</button>').join('')+'</div>'
     +'<div class="ctl act2" style="margin-bottom:12px"><button class="'+(auTab==='daily'?'pbtn':'sbtn')+'" data-autab="daily">يومي</button><button class="'+(auTab==='weekly'?'pbtn':'sbtn')+'" data-autab="weekly">أسبوعي</button></div>';
@@ -2119,7 +2227,7 @@ function auRender(){
 }
 function auDailyNav(){
   const title=new Date(auYear,auMonth,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
-  return '<div class="ycontrol"><button class="wk" data-aum="1">›</button><span>'+title+'</span><button class="wk" data-aum="-1">‹</button></div>'
+  return auMonthBtn('daily')+'<div class="ycontrol"><button class="wk" data-aum="1">›</button><span>'+title+'</span><button class="wk" data-aum="-1">‹</button></div>'
     +'<div class="ctl act2" style="margin-bottom:12px"><button class="'+(auView==='cal'?'pbtn':'sbtn')+'" data-auview="cal">التقويم</button><button class="'+(auView==='grid'?'pbtn':'sbtn')+'" data-auview="grid">الجدول الشهري</button></div>';
 }
 function auCalHtml(){
@@ -2182,7 +2290,7 @@ function auWeekHtml(){
   const rec=AUW[auWKey()]||{checks:{},sf6:{press:'',fill:''},notes:''};
   auWDraft=JSON.parse(JSON.stringify(rec));
   const end=new Date(start); end.setDate(start.getDate()+6);
-  let h='<div class="ycontrol"><button class="wk" data-auwk="1">›</button><span>من '+dfmt(ymd(start))+' إلى '+dfmt(ymd(end))+'</span><button class="wk" data-auwk="-1">‹</button></div>';
+  let h=auMonthBtn('weekly')+'<div class="ycontrol"><button class="wk" data-auwk="1">›</button><span>من '+dfmt(ymd(start))+' إلى '+dfmt(ymd(end))+'</span><button class="wk" data-auwk="-1">‹</button></div>';
   h+='<div class="auwrap"><table class="autbl aurow"><tr><th>الخطوة</th><th>المهمة</th><th>الحالة</th><th>موقعة</th><th>ملاحظات</th></tr>';
   auL().W.forEach(([k,t])=>{
     const c=auWDraft.checks[k]||{};
@@ -2324,7 +2432,10 @@ document.querySelectorAll('[data-go="activity"]').forEach(el=>el.addEventListene
 function printNow(){
   const on=document.querySelector('.screen.on'); const sec=on?on.id:'';
   let cls=null, html=null;
-  if(sec==='rates'){
+  if(sec==='search'&&skView==='stat'){ cls='printing-stat'; html=skStatPrintHtml(); }
+  else if(sec==='faults'&&FLV==='stat'){ cls='printing-stat'; html=flStatPrintHtml(); }
+  else if(sec==='audit'&&auPrintMode){ cls='printing-aumonth'; html=auMonthPrintHtml(auPrintMode); auPrintMode=null; }
+  else if(sec==='rates'){
     if(rHalf!==null){ cls='printing-rates'; html=periodView(); }
   } else if(sec==='medical'&&medTab==='cbc'){
     const e=EMP.find(x=>x.id===cbcEmp)||{name:''};
@@ -2397,6 +2508,51 @@ function cbcPrintHtml(d,name){
     +'<div class="pline"><b>ملاحظات:</b> '+esc(d.comments||'—')+'</div>'
     +'<div class="psign">توقيع الطبيب / المسؤول: ______________________</div>';
 }
+
+let auPrintMode=null;
+function auMonthPrintHtml(mode){
+  const days=new Date(auYear,auMonth+1,0).getDate();
+  const mName=new Date(auYear,auMonth,1).toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
+  const head='<div class="ptext">وزارة المالية<br>مصلحة الجمارك<br>قطاع الالتزام التجارى<br>الإدارة المركزية لتكنولوجيا الالتزام<br>الإدارة العامة لمتابعة التشغيل</div>';
+  if(mode==='daily'){
+    let t='<table class="pt"><tr><th>الخطوة</th>';
+    for(let d=1;d<=days;d++) t+='<th>'+d+'</th>';
+    t+='</tr>';
+    auL().D.forEach(([k,txt])=>{
+      t+='<tr><td style="text-align:right;white-space:nowrap">'+k+'</td>';
+      for(let d=1;d<=days;d++){
+        const rec=AUD[auDKey(d)]; const v=rec&&rec.checks?rec.checks[k]:'';
+        t+='<td>'+(v==='pass'?'ن':v==='fail'?'ف':'')+'</td>';
+      }
+      t+='</tr>';
+    });
+    t+='</table>';
+    const legend='<div class="pline">ن = نجح &nbsp;&nbsp; ف = فشل</div>';
+    const steps='<div class="pline"><b>الخطوات:</b> '+auL().D.map(([k,txt])=>k+': '+txt).join(' | ')+'</div>';
+    return head+'<h2>التدقيق اليومي – جهاز '+esc(auDev)+' – '+esc(mName)+'</h2>'+legend+t+'<div class="pline" style="margin-top:8px">توقيع مدير إدارة الصيانة: ______________________</div>';
+  }
+  // weekly: columns are the weeks that overlap this month
+  const first=new Date(auYear,auMonth,1);
+  const start=new Date(first); start.setDate(first.getDate()-((first.getDay()+1)%7));
+  const weeks=[];
+  while(start<=new Date(auYear,auMonth+1,0)){ weeks.push(new Date(start)); start.setDate(start.getDate()+7); }
+  let t='<table class="pt"><tr><th>الخطوة</th>'+weeks.map(w=>'<th>من '+esc(dfmt(ymd(w)))+'</th>').join('')+'</tr>';
+  auL().W.forEach(([k,txt])=>{
+    t+='<tr><td style="text-align:right;white-space:nowrap">'+k+'</td>';
+    weeks.forEach(w=>{
+      const rec=AUW['aw_'+auDev+'_'+w.toISOString().slice(0,10)];
+      const c=rec&&rec.checks?(rec.checks[k]||{}):{};
+      t+='<td>'+(c.st==='pass'?'ن':c.st==='fail'?'ف':'')+(c.ini?' ('+esc(c.ini)+')':'')+'</td>';
+    });
+    t+='</tr>';
+  });
+  t+='</table>';
+  const steps='<div class="pline"><b>الخطوات:</b> '+auL().W.map(([k,txt])=>k+': '+txt).join(' | ')+'</div>';
+  return head+'<h2>التدقيق الأسبوعي – جهاز '+esc(auDev)+' – '+esc(mName)+'</h2><div class="pline">ن = نجح &nbsp;&nbsp; ف = فشل &nbsp;&nbsp; (الأحرف الأولى بين القوسين)</div>'+t+steps+'<div class="pline" style="margin-top:8px">توقيع مدير إدارة الصيانة: ______________________</div>';
+}
+document.getElementById('auBody').addEventListener('click',e=>{
+  const pm=e.target.closest('[data-prmonth]'); if(pm){ auPrintMode=pm.dataset.prmonth; printNow(); }
+});
 </script>
 <div id="pwModal">
   <div class="box">
